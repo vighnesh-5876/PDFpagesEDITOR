@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced PDF Editor</title>
+    
+    <!-- PDF.js Library (legacy build with disableWorker support) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <!-- pdf-lib Library for PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .upload-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 2px dashed #667eea;
+        }
+
+        .upload-label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .file-input-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .file-input-label:active {
+            transform: translateY(0);
+        }
+
+        .file-name {
+            display: inline-block;
+            margin-left: 10px;
+            color: #666;
+            font-size: 0.95em;
+        }
+
+        .batch-delete-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #fff3cd;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .batch-delete-label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .batch-delete-help {
+            display: block;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+            color: #666;
+            font-style: italic;
+        }
+
+        .batch-input-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .batch-input-group input {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1em;
+        }
+
+        .batch-input-group button {
+            padding: 10px 20px;
+            background: #ffc107;
+            color: #333;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+
+        .batch-input-group button:hover {
+            background: #ffb300;
+        }
+
+        .batch-input-group button:active {
+            transform: scale(0.98);
+        }
+
+        .export-section {
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .export-btn {
+            padding: 12px 30px;
+            background: #28a745;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1em;
+            transition: background 0.2s, transform 0.2s;
+            disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+        }
+
+        .export-btn:hover:not(:disabled) {
+            background: #218838;
+            transform: translateY(-2px);
+        }
+
+        .export-btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .loading-indicator {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .loading-indicator.active {
+            display: block;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-box {
+            display: none;
+            padding: 15px;
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .error-box.active {
+            display: block;
+        }
+
+        .error-close {
+            float: right;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1.2em;
+            opacity: 0.7;
+        }
+
+        .error-close:hover {
+            opacity: 1;
+        }
+
+        .error-title {
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .error-details {
+            font-size: 0.9em;
+        }
+
+        .thumbnails-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+            min-height: 100px;
+        }
+
+        .thumbnail {
+            position: relative;
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: move;
+            transition: all 0.2s;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .thumbnail:hover {
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+            border-color: #667eea;
+        }
+
+        .thumbnail.drag-over {
+            border: 3px dashed #667eea;
+            background: #f0f4ff;
+            transform: scale(1.02);
+        }
+
+        .thumbnail.dragging {
+            opacity: 0.5;
+            transform: scale(0.98);
+        }
+
+        .thumbnail canvas {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .thumbnail-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px;
+            font-size: 0.85em;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 36px;
+            height: 36px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s, transform 0.2s;
+            box-shadow: 0 2px 8px rgba(220, 53, 69, 0.3);
+        }
+
+        .delete-btn:hover {
+            background: #c82333;
+            transform: scale(1.1);
+        }
+
+        .delete-btn:active {
+            transform: scale(0.95);
+        }
+
+        .thumbnail-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 250px;
+            background: #f0f0f0;
+            color: #999;
+            font-size: 0.9em;
+            text-align: center;
+            padding: 15px;
+        }
+
+        .no-pdf-message {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+            font-size: 1.1em;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat {
+            flex: 1;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .header {
+                padding: 20px;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            .thumbnails-container {
+                grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            }
+
+            .batch-input-group {
+                flex-direction: column;
+            }
+
+            .batch-input-group input,
+            .batch-input-group button {
+                width: 100%;
+            }
+
+            .stats {
+                flex-direction: column;
+            }
+        }
+
+        /* Accessibility improvements */
+        button:focus,
+        input:focus {
+            outline: 2px solid #667eea;
+            outline-offset: 2px;
+        }
+
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📄 Advanced PDF Editor</h1>
+            <p>Upload, edit, reorder, and export PDFs with ease</p>
+        </div>
+
+        <div class="content">
+            <!-- Error Box -->
+            <div class="error-box" id="errorBox" role="alert" aria-live="polite">
+                <span class="error-close" onclick="closeError()">&times;</span>
+                <div class="error-title" id="errorTitle">Error</div>
+                <div class="error-details" id="errorDetails"></div>
+            </div>
+
+            <!-- File Upload Section -->
+            <div class="upload-section">
+                <label class="upload-label" for="pdfInput">Upload PDF File</label>
+                <div class="file-input-wrapper">
+                    <input 
+                        type="file" 
+                        id="pdfInput" 
+                        accept="application/pdf" 
+                        aria-label="Upload PDF file"
+                    >
+                    <label for="pdfInput" class="file-input-label">Choose File</label>
+                    <span class="file-name" id="fileName"></span>
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div class="loading-indicator" id="loadingIndicator" aria-live="polite" aria-label="Processing">
+                <span class="spinner"></span>
+                <span id="loadingText">Processing PDF...</span>
+            </div>
+
+            <!-- Batch Delete Section -->
+            <div class="batch-delete-section" id="batchSection" style="display: none;">
+                <label class="batch-delete-label" for="batchInput">Batch Delete Pages</label>
+                <span class="batch-delete-help">
+                    Enter comma-separated page numbers or ranges (e.g., 2,5,9,23-25). Press Enter or click Delete.
+                </span>
+                <div class="batch-input-group">
+                    <input 
+                        type="text" 
+                        id="batchInput" 
+                        placeholder="e.g., 2,5,9,23-25"
+                        aria-label="Batch delete page numbers or ranges"
+                        @keypress="if(event.key==='Enter') batchDelete()"
+                    >
+                    <button onclick="batchDelete()" aria-label="Delete selected pages">Delete Pages</button>
+                </div>
+            </div>
+
+            <!-- Statistics -->
+            <div class="stats" id="stats" style="display: none;">
+                <div class="stat">
+                    <div class="stat-label">Total Pages</div>
+                    <div class="stat-value" id="totalPages">0</div>
+                </div>
+                <div class="stat">
+                    <div class="stat-label">Remaining Pages</div>
+                    <div class="stat-value" id="remainingPages">0</div>
+                </div>
+            </div>
+
+            <!-- Export Section -->
+            <div class="export-section" id="exportSection" style="display: none;">
+                <button 
+                    class="export-btn" 
+                    onclick="exportPDF()" 
+                    id="exportBtn"
+                    aria-label="Download edited PDF file"
+                >
+                    ⬇️ Download Edited PDF
+                </button>
+            </div>
+
+            <!-- Thumbnails -->
+            <div class="thumbnails-container" id="thumbnailsContainer">
+                <div class="no-pdf-message">Upload a PDF to get started</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * PRODUCTION NOTES ON PDF.JS WORKERS
+         * =====================================
+         * This implementation uses disableWorker: true to avoid worker/API version mismatch.
+         * This is suitable for small to medium PDFs (<100 pages) and development.
+         * 
+         * FOR PRODUCTION HOSTING with large PDFs (>200 pages):
+         * 1. Download pdf.worker.js from the pdf.js release matching your pdf.min.js version
+         * 2. Host it at your CDN/server (e.g., /static/pdf.worker.js)
+         * 3. Replace the script initialization below with:
+         *    pdfjsLib.GlobalWorkerOptions.workerSrc = '/static/pdf.worker.js';
+         *    (remove disableWorker: true from renderPage)
+         * 
+         * Benefits of using a worker in production:
+         * - Offloads PDF parsing to a background thread (non-blocking UI)
+         * - Handles large PDFs without freezing the browser
+         * - Better memory management
+         * 
+         * For now, disableWorker: true keeps this single-file self-contained and works
+         * on all modern browsers without additional server setup.
+         */
+
+        // State management
+        let pdfDoc = null;
+        let pages = []; // Array of { pageNum, data, deleted }
+        let draggedIndex = null;
+        let originalOrder = []; // Track original page order for export
+
+        // Initialize PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = null; // Disable worker to avoid version mismatch
+
+        /**
+         * Display error to user and log to console
+         */
+        function showError(title, message, details = '') {
+            console.error(`[PDF Editor Error] ${title}:`, message, details);
+            document.getElementById('errorTitle').textContent = title;
+            document.getElementById('errorDetails').textContent = message;
+            document.getElementById('errorBox').classList.add('active');
+        }
+
+        function closeError() {
+            document.getElementById('errorBox').classList.remove('active');
+        }
+
+        /**
+         * Show/hide loading indicator
+         */
+        function setLoading(active, text = 'Processing PDF...') {
+            const indicator = document.getElementById('loadingIndicator');
+            if (active) {
+                document.getElementById('loadingText').textContent = text;
+                indicator.classList.add('active');
+            } else {
+                indicator.classList.remove('active');
+            }
+        }
+
+        /**
+         * Render a single page to canvas
+         * @param {number} pageNum - 1-based page number
+         * @param {HTMLCanvasElement} canvas - Target canvas element
+         */
+        async function renderPageToCanvas(pageNum, canvas, scale = 1.5) {
+            try {
+                const page = await pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale });
+
+                canvas.width = viewport.width;
+                canvas.height = viewport.height;
+
+                const context = canvas.getContext('2d');
+                const renderTask = page.render({
+                    canvasContext: context,
+                    viewport: viewport,
+                });
+
+                await renderTask.promise;
+                return true;
+            } catch (error) {
+                console.error(`Failed to render page ${pageNum}:`, error);
+                return false;
+            }
+        }
+
+        /**
+         * Create thumbnail element for a page
+         */
+        function createThumbnail(pageIndex) {
+            const pageNum = pages[pageIndex].pageNum;
+            const deleted = pages[pageIndex].deleted;
+
+            const div = document.createElement('div');
+            div.className = 'thumbnail';
+            if (deleted) div.style.opacity = '0.5';
+            div.id = `thumbnail-${pageIndex}`;
+            div.draggable = !deleted;
+            div.setAttribute('data-page-index', pageIndex);
+            div.setAttribute('aria-label', `Page ${pageNum}${deleted ? ' (deleted)' : ''}`);
+
+            const canvas = document.createElement('canvas');
+            canvas.style.width = '100%';
+            canvas.style.height = 'auto';
+
+            const label = document.createElement('div');
+            label.className = 'thumbnail-label';
+            label.textContent = `Page ${pageNum}`;
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.innerHTML = '✕';
+            deleteBtn.setAttribute('aria-label', `Delete page ${pageNum}`);
+            deleteBtn.onclick = () => deletePage(pageIndex);
+
+            // Render the page asynchronously
+            renderPageToCanvas(pageNum, canvas)
+                .then(success => {
+                    if (!success) {
+                        const placeholder = document.createElement('div');
+                        placeholder.className = 'thumbnail-placeholder';
+                        placeholder.textContent = `Error rendering page ${pageNum}`;
+                        div.insertBefore(placeholder, canvas);
+                        canvas.style.display = 'none';
+                    }
+                })
+                .catch(error => {
+                    console.error(`Rendering error for page ${pageNum}:`, error);
+                    const placeholder = document.createElement('div');
+                    placeholder.className = 'thumbnail-placeholder';
+                    placeholder.textContent = `Error rendering page ${pageNum}`;
+                    div.insertBefore(placeholder, canvas);
+                    canvas.style.display = 'none';
+                });
+
+            div.appendChild(canvas);
+            div.appendChild(deleteBtn);
+            div.appendChild(label);
+
+            // Drag and drop
+            div.addEventListener('dragstart', handleDragStart);
+            div.addEventListener('dragover', handleDragOver);
+            div.addEventListener('drop', handleDrop);
+            div.addEventListener('dragleave', handleDragLeave);
+            div.addEventListener('dragend', handleDragEnd);
+
+            return div;
+        }
+
+        /**
+         * Drag and drop handlers
+         */
+        function handleDragStart(e) {
+            draggedIndex = parseInt(this.getAttribute('data-page-index'));
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (draggedIndex !== null && draggedIndex !== parseInt(this.getAttribute('data-page-index'))) {
+                this.classList.add('drag-over');
+            }
+        }
+
+        function handleDragLeave(e) {
+            if (e.target === this) {
+                this.classList.remove('drag-over');
+            }
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.classList.remove('drag-over');
+
+            if (draggedIndex === null) return;
+
+            const dropIndex = parseInt(this.getAttribute('data-page-index'));
+            if (draggedIndex !== dropIndex) {
+                // Swap pages
+                const temp = pages[draggedIndex];
+                pages[draggedIndex] = pages[dropIndex];
+                pages[dropIndex] = temp;
+
+                renderThumbnails();
+            }
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            document.querySelectorAll('.thumbnail').forEach(t => t.classList.remove('drag-over'));
+            draggedIndex = null;
+        }
+
+        /**
+         * Delete a page by index
+         */
+        function deletePage(pageIndex) {
+            if (pageIndex < 0 || pageIndex >= pages.length) return;
+
+            pages[pageIndex].deleted = true;
+            renderThumbnails();
+            updateStats();
+        }
+
+        /**
+         * Batch delete pages from comma-separated input
+         */
+        function batchDelete() {
+            const input = document.getElementById('batchInput').value.trim();
+            if (!input) return;
+
+            const pagesToDelete = new Set();
+            const parts = input.split(',');
+
+            for (const part of parts) {
+                const trimmed = part.trim();
+                
+                if (trimmed.includes('-')) {
+                    // Range like "23-25"
+                    const [start, end] = trimmed.split('-').map(s => parseInt(s.trim()));
+                    if (!isNaN(start) && !isNaN(end)) {
+                        for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
+                            pagesToDelete.add(i);
+                        }
+                    }
+                } else {
+                    // Single page
+                    const pageNum = parseInt(trimmed);
+                    if (!isNaN(pageNum)) {
+                        pagesToDelete.add(pageNum);
+                    }
+                }
+            }
+
+            // Mark pages as deleted (1-based to 0-based conversion)
+            for (const pageNum of pagesToDelete) {
+                const index = pages.findIndex(p => p.pageNum === pageNum && !p.deleted);
+                if (index !== -1) {
+                    pages[index].deleted = true;
+                }
+            }
+
+            document.getElementById('batchInput').value = '';
+            renderThumbnails();
+            updateStats();
+        }
+
+        /**
+         * Render all thumbnails
+         */
+        function renderThumbnails() {
+            const container = document.getElementById('thumbnailsContainer');
+            container.innerHTML = '';
+
+            pages.forEach((_, index) => {
+                const thumbnail = createThumbnail(index);
+                container.appendChild(thumbnail);
+            });
+        }
+
+        /**
+         * Update statistics
+         */
+        function updateStats() {
+            const totalPages = pages.length;
+            const remainingPages = pages.filter(p => !p.deleted).length;
+
+            document.getElementById('totalPages').textContent = totalPages;
+            document.getElementById('remainingPages').textContent = remainingPages;
+        }
+
+        /**
+         * Load PDF file
+         */
+        async function loadPDF(file) {
+            if (!file || file.type !== 'application/pdf') {
+                showError('Invalid File', 'Please upload a valid PDF file.');
+                return;
+            }
+
+            setLoading(true, 'Loading PDF...');
+            closeError();
+
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                pdfDoc = await pdfjsLib.getDocument({
+                    data: arrayBuffer,
+                    disableWorker: true, // Use main thread to avoid worker mismatch
+                }).promise;
+
+                pages = [];
+                originalOrder = [];
+
+                for (let i = 1; i <= pdfDoc.numPages; i++) {
+                    pages.push({
+                        pageNum: i,
+                        deleted: false,
+                    });
+                    originalOrder.push(i);
+                }
+
+                document.getElementById('fileName').textContent = file.name;
+                document.getElementById('batchSection').style.display = 'block';
+                document.getElementById('exportSection').style.display = 'block';
+                document.getElementById('stats').style.display = 'flex';
+
+                renderThumbnails();
+                updateStats();
+
+                setLoading(false);
+            } catch (error) {
+                setLoading(false);
+                showError(
+                    'PDF Loading Error',
+                    'Failed to load PDF. Please ensure it\'s a valid, unencrypted PDF file.',
+                    error.message
+                );
+            }
+        }
+
+        /**
+         * Export edited PDF using pdf-lib
+         */
+        async function exportPDF() {
+            if (!pdfDoc || pages.length === 0) {
+                showError('No PDF', 'Please upload a PDF first.');
+                return;
+            }
+
+            const remainingPages = pages.filter(p => !p.deleted);
+            if (remainingPages.length === 0) {
+                showError('No Pages', 'All pages have been deleted. Cannot export empty PDF.');
+                return;
+            }
+
+            setLoading(true, 'Exporting PDF...');
+            document.getElementById('exportBtn').disabled = true;
+
+            try {
+                // Create a new PDF document
+                const { PDFDocument } = PDFLib;
+                const pdfBytes = await fetch(URL.createObjectURL(new Blob([]))).catch(() => null);
+
+                // Load the original PDF as bytes
+                // We need to use the original PDF data to preserve content and orientation
+                const originalPages = [];
+                for (let i = 1; i <= pdfDoc.numPages; i++) {
+                    originalPages.push(i);
+                }
+
+                // Use pdf-lib to copy pages
+                const newPdf = await PDFDocument.create();
+
+                for (const pageObj of remainingPages) {
+                    const pageNum = pageObj.pageNum;
+                    const page = await pdfDoc.getPage(pageNum);
+                    const viewport = page.getViewport({ scale: 2 });
+
+                    // Render page to canvas
+                    const canvas = document.createElement('canvas');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    const context = canvas.getContext('2d');
+
+                    const renderTask = page.render({
+                        canvasContext: context,
+                        viewport: viewport,
+                    });
+
+                    await renderTask.promise;
+
+                    // Convert canvas to image and embed in PDF
+                    const imgData = canvas.toDataURL('image/png');
+                    const image = await newPdf.embedPng(imgData);
+
+                    const pdfPage = newPdf.addPage([viewport.width, viewport.height]);
+                    pdfPage.drawImage(image, {
+                        x: 0,
+                        y: 0,
+                        width: viewport.width,
+                        height: viewport.height,
+                    });
+                }
+
+                const pdfDataUri = await newPdf.saveAsBase64({ dataUri: true });
+
+                // Download
+                const link = document.createElement('a');
+                link.href = pdfDataUri;
+                link.download = 'edited.pdf';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+
+                setLoading(false);
+                document.getElementById('exportBtn').disabled = false;
+            } catch (error) {
+                setLoading(false);
+                document.getElementById('exportBtn').disabled = false;
+                showError(
+                    'Export Error',
+                    'Failed to export PDF. Please try again.',
+                    error.message
+                );
+            }
+        }
+
+        /**
+         * Event listeners
+         */
+        document.getElementById('pdfInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                loadPDF(file);
+            }
+        });
+
+        // Batch delete on Enter key
+        document.getElementById('batchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                batchDelete();
+            }
+        });
+
+        console.log('%c Advanced PDF Editor Loaded', 'color: #667eea; font-size: 14px; font-weight: bold;');
+        console.log('%c For production: See comments in <script> section about PDF.js workers', 'color: #666; font-size: 12px;');
+    </script>
+</body>
+</html>
